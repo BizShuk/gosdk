@@ -1,6 +1,6 @@
 # HTTP & networking
 
-Gin by default. The engine is built in `handler/route` and served from `cmd/web.go` through an `http.Server` with every timeout set — `engine.Run` is samples only. Layout, middleware placement, and wiring: [layers.md](layers.md).
+Gin is the default HTTP framework for all Go services (not raw `net/http`). The engine is built in `handler/route` with `gin.Recovery()`, `otelgin.Middleware(model.APP_NAME)` (`go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin`), `mw.CorrelationID()`, and `mw.Helmet()`, and served from `cmd/web.go` through an `http.Server` with every timeout set — `engine.Run` is samples only. Layout, middleware placement, and wiring: [layers.md](layers.md).
 
 **Client.** Drain then close: `io.Copy(io.Discard, resp.Body)` then `resp.Body.Close()`. Never `http.Get` / `http.DefaultClient` — one `http.Client` per upstream, with `Timeout` and a tuned `Transport` (`MaxIdleConns`, `MaxIdleConnsPerHost`, `MaxConnsPerHost`, `IdleConnTimeout`). Retries via `gosdk/http` (import alias `gohttp`): only idempotent ops, cap + exponential backoff + jitter, honor `Retry-After`, pair with a circuit breaker. A slow dependency must not share a pool with a fast one.
 

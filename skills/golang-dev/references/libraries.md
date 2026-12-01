@@ -6,7 +6,7 @@
 | Testing | `stretchr/testify` | `assert` continues; `require` stops |
 | Mocking | `bytedance/mockey` | inside `mockey.PatchConcurrently` |
 | Lint | `golangci-lint` | `golangci-lint run ./...` |
-| HTTP | `net/http` (+ gin when routing is complex); `gosdk/http` retries | [http.md](http.md) |
+| HTTP | `github.com/gin-gonic/gin` (default) + `otelgin`; `gosdk/http` retries | [http.md](http.md), [layers.md](layers.md) |
 | CLI | cobra | [cli.md](cli.md) |
 | TUI | bubbletea + lipgloss | [tui.md](tui.md); static tables: `tui.Table` |
 | Config | viper via `config.Default` | [config.md](config.md) |

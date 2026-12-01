@@ -40,7 +40,7 @@ model/
 | Service | `svc/<domain>` | business rules, persistence, outgoing requests | gin, `handler/`, identity claims |
 | Model | `model/` | structs, JSON (snake_case) + gorm tags | any project package |
 
-Arrows point one way: `cmd → handler/route → handler/web | handler/<domain> → svc/<domain> → model`. `gosdk/mw` (`CorrelationID`, `Helmet`) and `gosdk/router` (`/healthz`, `/ping`, `/stats`) are used as-is from `route`; `handler/middleware` holds only what the project adds. `model` stays one package unless >30 types, then split by domain.
+Arrows point one way: `cmd → handler/route → handler/web | handler/<domain> → svc/<domain> → model`. `otelgin.Middleware(model.APP_NAME)` (`go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin`), `gosdk/mw` (`CorrelationID`, `Helmet`), and `gosdk/router` (`/healthz`, `/ping`, `/stats`) are used as-is from `route`; `handler/middleware` holds only what the project adds. `model` stays one package unless >30 types, then split by domain.
 
 ## Middleware — auth via identity
 
@@ -147,7 +147,7 @@ type Handlers struct {
 
 func New(h Handlers) *gin.Engine {
     r := gin.New() // not gin.Default — its logger bypasses slog
-    r.Use(gin.Recovery(), mw.CorrelationID(), mw.Helmet())
+    r.Use(gin.Recovery(), otelgin.Middleware(model.APP_NAME), mw.CorrelationID(), mw.Helmet())
     router.HealthRouterGroup(r) // public
     router.PingRouterGroup(r)
 

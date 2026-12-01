@@ -6,14 +6,14 @@ description: >
     for mysql or sqlite), slog, MVC layering
     (handler/<domain>, handler/route, handler/web, handler/middleware, svc/<domain>,
     model, cmd/web.go), naming (stutter, acronyms, gopls
-    rename), Gin HTTP, bubbletea/lipgloss panel TUI, pstate pipeline
+    rename), Gin HTTP (default) + otelgin, bubbletea/lipgloss panel TUI, pstate pipeline
     run + graph TUI (Wrap, After, retry), metrics, notify,
     testify, escape analysis, HTTP client/server, gRPC, TLS, or
     registry/init() providers. Triggers: gosdk, config.Default, MVC,
     rename, slog, cobra, MetricService, TUI, bubbletea, connection
     pool, timeouts, drain response body, DB_DSN, DB_DRIVER, gorm,
     MYSQL_DSN, SQLITE_PATH, settings.example.json, .env.example, config/example,
-    config default, handler/route, middleware, svc/, cmd/web,
+    config default, handler/route, middleware, svc/, cmd/web, otelgin,
     pstate, pipeline, DAG, parallel steps, retry failed step.
 allowed-tools: Bash, Read, Edit, Grep, Glob, AskUserQuestion
 user-invocable: true
