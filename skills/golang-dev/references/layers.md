@@ -206,6 +206,13 @@ var WebCmd = &cobra.Command{
             return err
         }
 
+        // tracing: no-op when OTEL_EXPORTER_OTLP_TRACES_ENDPOINT is unset
+        shutdownTrace, err := initTracer(ctx, model.APP_NAME)
+        if err != nil {
+            return err
+        }
+        defer shutdownTrace(context.Background())
+
         // process-wide: one verifier, one JWKS cache, one revocation feed
         outbound := client.New(client.WithUserAgent(model.APP_NAME + "/1"))
         revocations := identity.NewRevocationCache(IDENTITY_BASE+"/v1/revocations", outbound)

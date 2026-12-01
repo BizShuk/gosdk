@@ -1,6 +1,6 @@
 # Metrics, notify, files
 
-**Metrics & Tracing.** Default `metric.Send([]T)` (global `MetricService`, `METRIC_URL`, batches of 50). Timestamp = epoch **seconds**. `.` in names → `_` automatically. Implement `IMetric` on domain types instead of flattening by hand. Explicit `NewMetricService(url)` / `NewVictoriaMetricsService()` only for a custom URL or tests — not `NewMimirService()`. OTel: `InitMeterProvider` / `InitTracerProvider` (`OTLP_METRIC_URL` / `OTLP_TRACE_URL` or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`); attach `otelgin.Middleware(model.APP_NAME)` on Gin engines for HTTP spans; always `defer metric.ShutdownOTel(ctx)`.
+**Metrics & Tracing.** Default `metric.Send([]T)` (global `MetricService`, `METRIC_URL`, batches of 50). Timestamp = epoch **seconds**. `.` in names → `_` automatically. Implement `IMetric` on domain types instead of flattening by hand. Explicit `NewMetricService(url)` / `NewVictoriaMetricsService()` only for a custom URL or tests — not `NewMimirService()`. OTel Tracing: initialize `sdktrace.TracerProvider` in `cmd/web.go` only when `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` (or `OTEL_EXPORTER_OTLP_ENDPOINT`) is set (no-op when unset so local dev never spams `localhost:4318`), using `otlptracehttp.New(ctx)`, `resource.WithFromEnv()`, `propagation.TraceContext{}`, `otelgin.Middleware(model.APP_NAME)` on Gin, and `defer tp.Shutdown(ctx)` on exit.
 
 **Notify.** `Notifier.Notify(ctx, summary string)`. Slack token empty → no-op. `NewMulti` calls every notifier and `errors.Join`s.
 
