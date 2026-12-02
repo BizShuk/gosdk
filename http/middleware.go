@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"time"
+
+	"github.com/spf13/viper"
 )
 
 // DEFAULT_CLIENT_TIMEOUT is the fallback HTTP request timeout used by NewClient.
@@ -74,10 +76,14 @@ func WithCookieJar(jar http.CookieJar) ClientOption {
 
 // NewClient constructs a *http.Client configured via functional options and
 // wrapped with any registered transport middlewares.
+// Implicit viper override: gosdk.client.timeout.
 func NewClient(opts ...ClientOption) *http.Client {
 	cfg := clientOptions{
 		timeout: DEFAULT_CLIENT_TIMEOUT,
 		base:    http.DefaultTransport,
+	}
+	if viper.IsSet("gosdk.client.timeout") {
+		cfg.timeout = viper.GetDuration("gosdk.client.timeout")
 	}
 	for _, opt := range opts {
 		if opt != nil {

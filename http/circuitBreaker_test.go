@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/spf13/viper"
 )
 
 func TestCircuitBreakerCountModeLifecycle(t *testing.T) {
@@ -144,4 +146,24 @@ func TestCircuitBreakerMiddlewareIsolatesGroupsAndIgnoresCancel(t *testing.T) {
 		t.Fatalf("chart group should remain isolated and succeed, got %v", err)
 	}
 	_ = resp.Body.Close()
+}
+
+func TestCircuitBreakerReadsViperAndAllowsOptionOverride(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+
+	viper.Set("gosdk.circuit_breaker.failure_threshold", 1)
+	viper.Set("gosdk.circuit_breaker.reset_timeout", "45s")
+
+	cb := NewCircuitBreaker()
+	cb.RecordFailure()
+	if cb.State() != StateOpen {
+		t.Fatalf("expected viper failure_threshold=1 to open breaker, got %v", cb.State())
+	}
+
+	cbOverride := NewCircuitBreaker(WithFailureThreshold(2))
+	cbOverride.RecordFailure()
+	if cbOverride.State() != StateClosed {
+		t.Fatalf("expected explicit WithFailureThreshold(2) to stay closed after 1 failure")
+	}
 }

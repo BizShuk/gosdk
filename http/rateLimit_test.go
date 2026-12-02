@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/spf13/viper"
 )
 
 func TestNewRateLimiterValidation(t *testing.T) {
@@ -137,5 +139,49 @@ func TestRateLimitMiddlewareGlobalBucketSharesQuota(t *testing.T) {
 	req2, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://b.example.com/", nil)
 	if _, err := rt.RoundTrip(req2); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected global bucket to require wait and fail on cancelled ctx, got %v", err)
+	}
+}
+
+func TestRateLimitViperOverridesAndPrecedence(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+
+	viper.Set("gosdk.rate_limiter.qps", 2.5)
+	viper.Set("gosdk.rate_limiter.burst", 2)
+	rl, err := NewRateLimiter()
+	if err != nil {
+		t.Fatalf("NewRateLimiter error: %v", err)
+	}
+	if !rl.Allow() || !rl.Allow() || rl.Allow() {
+		t.Fatal("expected burst=2 from viper")
+	}
+
+	rlOverride, err := NewRateLimiter(WithBurst(1))
+	if err != nil {
+		t.Fatalf("NewRateLimiter override error: %v", err)
+	}
+	if !rlOverride.Allow() || rlOverride.Allow() {
+		t.Fatal("expected explicit WithBurst(1) to override viper")
+	}
+
+	viper.Set("gosdk.http_rate_limit.qps", 1.0)
+	viper.Set("gosdk.http_rate_limit.burst", 1)
+	viper.Set("gosdk.http_rate_limit.global", true)
+	base := roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("ok"))}, nil
+	})
+	rt := Chain(base, NewRateLimitMiddleware())
+	req1, _ := http.NewRequest(http.MethodGet, "https://x.example.com/", nil)
+	resp, err := rt.RoundTrip(req1)
+	if err != nil {
+		t.Fatalf("req1 error: %v", err)
+	}
+	_ = resp.Body.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	req2, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://y.example.com/", nil)
+	if _, err := rt.RoundTrip(req2); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected viper global rate limit to block different host, got %v", err)
 	}
 }

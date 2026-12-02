@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/spf13/viper"
 )
 
 // ErrBodyTooLarge is returned when a decoded response body exceeds MaxBodyBytes.
@@ -26,20 +28,29 @@ func WithMaxBodyBytes(n int64) BodyOption {
 	return func(o *bodyOptions) { o.maxBodyBytes = n }
 }
 
+func resolveBodyOptions(opts ...BodyOption) bodyOptions {
+	var cfg bodyOptions
+	if viper.IsSet("gosdk.body.max_bytes") {
+		cfg.maxBodyBytes = viper.GetInt64("gosdk.body.max_bytes")
+	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(&cfg)
+		}
+	}
+	return cfg
+}
+
 // ReadBody consumes resp.Body, transparently decoding gzip when
 // Content-Encoding advertises it, and enforcing any configured MaxBodyBytes cap.
+// Implicit viper override: gosdk.body.max_bytes.
 func ReadBody(resp *http.Response, opts ...BodyOption) ([]byte, error) {
 	if resp == nil || resp.Body == nil {
 		return nil, nil
 	}
 	defer resp.Body.Close()
 
-	var cfg bodyOptions
-	for _, opt := range opts {
-		if opt != nil {
-			opt(&cfg)
-		}
-	}
+	cfg := resolveBodyOptions(opts...)
 
 	var reader io.Reader = resp.Body
 	if strings.EqualFold(resp.Header.Get("Content-Encoding"), "gzip") {
@@ -82,12 +93,7 @@ func NewDecompressMiddleware(opts ...BodyOption) Middleware {
 				return resp, err
 			}
 
-			var cfg bodyOptions
-			for _, opt := range opts {
-				if opt != nil {
-					opt(&cfg)
-				}
-			}
+			cfg := resolveBodyOptions(opts...)
 
 			isGzip := strings.EqualFold(resp.Header.Get("Content-Encoding"), "gzip")
 			if !isGzip && cfg.maxBodyBytes <= 0 {

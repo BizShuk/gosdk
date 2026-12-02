@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/spf13/viper"
 )
 
 func TestChainOrdersMiddlewaresOutermostFirst(t *testing.T) {
@@ -87,5 +89,18 @@ func TestNewClientAppliesOptions(t *testing.T) {
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("status = %d, want 204", resp.StatusCode)
+	}
+}
+
+func TestNewClientReadsViperAndAllowsOptionOverride(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+
+	viper.Set("gosdk.client.timeout", "12s")
+	if got := NewClient().Timeout; got != 12*time.Second {
+		t.Fatalf("Timeout from viper = %v, want 12s", got)
+	}
+	if got := NewClient(WithClientTimeout(3 * time.Second)).Timeout; got != 3*time.Second {
+		t.Fatalf("explicit option Timeout = %v, want 3s", got)
 	}
 }

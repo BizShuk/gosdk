@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/spf13/viper"
 )
 
 // Default token-bucket rate limiter settings.
@@ -53,11 +55,18 @@ type RateLimiter struct {
 
 // NewRateLimiter builds a RateLimiter configured via options. Defaults to
 // DEFAULT_RATE_LIMIT_QPS and DEFAULT_RATE_LIMIT_BURST.
+// Implicit viper overrides: gosdk.rate_limiter.qps, gosdk.rate_limiter.burst.
 func NewRateLimiter(opts ...RateLimiterOption) (*RateLimiter, error) {
 	cfg := rateLimiterOptions{
 		qps:   DEFAULT_RATE_LIMIT_QPS,
 		burst: DEFAULT_RATE_LIMIT_BURST,
 		now:   time.Now,
+	}
+	if viper.IsSet("gosdk.rate_limiter.qps") {
+		cfg.qps = viper.GetFloat64("gosdk.rate_limiter.qps")
+	}
+	if viper.IsSet("gosdk.rate_limiter.burst") {
+		cfg.burst = viper.GetInt("gosdk.rate_limiter.burst")
 	}
 	for _, opt := range opts {
 		if opt != nil {
@@ -204,6 +213,8 @@ func withMiddlewareLimiterClock(now func() time.Time) RateLimitOption {
 
 // NewRateLimitMiddleware returns a RoundTripper middleware that enforces
 // token-bucket rate limits (per normalized host by default).
+// Implicit viper overrides: gosdk.http_rate_limit.qps,
+// gosdk.http_rate_limit.burst, gosdk.http_rate_limit.global.
 func NewRateLimitMiddleware(opts ...RateLimitOption) Middleware {
 	cfg := rateLimitMiddlewareOptions{
 		qps:        DEFAULT_RATE_LIMIT_QPS,
@@ -211,6 +222,15 @@ func NewRateLimitMiddleware(opts ...RateLimitOption) Middleware {
 		keyFn:      defaultHostKey,
 		hostLimits: make(map[string]hostRateOverride),
 		now:        time.Now,
+	}
+	if viper.IsSet("gosdk.http_rate_limit.qps") {
+		cfg.qps = viper.GetFloat64("gosdk.http_rate_limit.qps")
+	}
+	if viper.IsSet("gosdk.http_rate_limit.burst") {
+		cfg.burst = viper.GetInt("gosdk.http_rate_limit.burst")
+	}
+	if viper.IsSet("gosdk.http_rate_limit.global") && viper.GetBool("gosdk.http_rate_limit.global") {
+		cfg.keyFn = func(*http.Request) string { return "" }
 	}
 	for _, opt := range opts {
 		if opt != nil {

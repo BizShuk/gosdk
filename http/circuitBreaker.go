@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/spf13/viper"
 )
 
 // Default circuit breaker settings.
@@ -136,6 +138,9 @@ type CircuitBreaker struct {
 }
 
 // NewCircuitBreaker constructs a CircuitBreaker configured via options.
+// Implicit viper overrides: gosdk.circuit_breaker.window,
+// gosdk.circuit_breaker.failure_threshold, gosdk.circuit_breaker.failure_rate,
+// gosdk.circuit_breaker.minimum_requests, gosdk.circuit_breaker.reset_timeout.
 func NewCircuitBreaker(opts ...CircuitBreakerOption) *CircuitBreaker {
 	cfg := circuitBreakerOptions{
 		window:               DEFAULT_CIRCUIT_WINDOW,
@@ -143,6 +148,21 @@ func NewCircuitBreaker(opts ...CircuitBreakerOption) *CircuitBreaker {
 		minimumRequests:      DEFAULT_CIRCUIT_MIN_REQUESTS,
 		resetTimeout:         DEFAULT_CIRCUIT_RESET_TIMEOUT,
 		now:                  time.Now,
+	}
+	if viper.IsSet("gosdk.circuit_breaker.window") {
+		cfg.window = viper.GetDuration("gosdk.circuit_breaker.window")
+	}
+	if viper.IsSet("gosdk.circuit_breaker.failure_threshold") {
+		cfg.failureThreshold = viper.GetInt("gosdk.circuit_breaker.failure_threshold")
+	}
+	if viper.IsSet("gosdk.circuit_breaker.failure_rate") {
+		cfg.failureRateThreshold = viper.GetFloat64("gosdk.circuit_breaker.failure_rate")
+	}
+	if viper.IsSet("gosdk.circuit_breaker.minimum_requests") {
+		cfg.minimumRequests = viper.GetInt("gosdk.circuit_breaker.minimum_requests")
+	}
+	if viper.IsSet("gosdk.circuit_breaker.reset_timeout") {
+		cfg.resetTimeout = viper.GetDuration("gosdk.circuit_breaker.reset_timeout")
 	}
 	for _, opt := range opts {
 		if opt != nil {

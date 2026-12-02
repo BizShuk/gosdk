@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/spf13/viper"
 )
 
 func gzipBytes(t *testing.T, data []byte) []byte {
@@ -95,5 +97,30 @@ func TestDecompressMiddlewareDecodesTransparentlyAndSetsHeader(t *testing.T) {
 	req2, _ := http.NewRequest(http.MethodGet, "https://example.test/small", nil)
 	if _, err := rtSmall.RoundTrip(req2); !errors.Is(err, ErrBodyTooLarge) {
 		t.Fatalf("err = %v, want ErrBodyTooLarge", err)
+	}
+}
+
+func TestReadBodyReadsViperMaxBytesAndAllowsOptionOverride(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+
+	viper.Set("gosdk.body.max_bytes", 4)
+	resp1 := &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     make(http.Header),
+		Body:       io.NopCloser(strings.NewReader("12345")),
+	}
+	if _, err := ReadBody(resp1); !errors.Is(err, ErrBodyTooLarge) {
+		t.Fatalf("err = %v, want ErrBodyTooLarge from viper max_bytes", err)
+	}
+
+	resp2 := &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     make(http.Header),
+		Body:       io.NopCloser(strings.NewReader("12345")),
+	}
+	got, err := ReadBody(resp2, WithMaxBodyBytes(10))
+	if err != nil || string(got) != "12345" {
+		t.Fatalf("explicit option override failed: got=%q err=%v", got, err)
 	}
 }

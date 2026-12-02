@@ -6,6 +6,7 @@ import (
 
 	gohttp "github.com/bizshuk/gosdk/v2/http"
 	"github.com/gin-gonic/gin"
+	"github.com/spf13/viper"
 )
 
 type rateLimitOptions struct {
@@ -48,12 +49,23 @@ func WithOnRejected(fn func(*gin.Context)) RateLimitOption {
 
 // NewRateLimit returns a Gin middleware enforcing token-bucket rate limits via
 // gohttp.RateLimiter, configured using functional options.
+// Implicit viper overrides: gosdk.mw_rate_limit.qps,
+// gosdk.mw_rate_limit.burst, gosdk.mw_rate_limit.wait.
 func NewRateLimit(opts ...RateLimitOption) gin.HandlerFunc {
 	cfg := rateLimitOptions{
 		qps:        gohttp.DEFAULT_RATE_LIMIT_QPS,
 		burst:      gohttp.DEFAULT_RATE_LIMIT_BURST,
 		keyFn:      func(c *gin.Context) string { return c.ClientIP() },
 		onRejected: defaultRateLimitRejected,
+	}
+	if viper.IsSet("gosdk.mw_rate_limit.qps") {
+		cfg.qps = viper.GetFloat64("gosdk.mw_rate_limit.qps")
+	}
+	if viper.IsSet("gosdk.mw_rate_limit.burst") {
+		cfg.burst = viper.GetInt("gosdk.mw_rate_limit.burst")
+	}
+	if viper.IsSet("gosdk.mw_rate_limit.wait") {
+		cfg.wait = viper.GetBool("gosdk.mw_rate_limit.wait")
 	}
 	for _, opt := range opts {
 		if opt != nil {
