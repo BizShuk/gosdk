@@ -237,6 +237,12 @@ func (cb *CircuitBreaker) RecordFailure() {
 	cb.record(circuitOutcomeFailure)
 }
 
+// RecordNeutral records a neutral outcome (e.g. caller cancellation) so any
+// half-open probe slot is released without penalizing a closed breaker.
+func (cb *CircuitBreaker) RecordNeutral() {
+	cb.record(circuitOutcomeNeutral)
+}
+
 func (cb *CircuitBreaker) record(kind circuitOutcomeKind) {
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
