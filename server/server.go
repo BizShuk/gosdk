@@ -103,7 +103,7 @@ func Run(ctx context.Context) error {
 // Engine layout; tests use the same package to access it.
 func assembleEngine() (*gin.Engine, error) {
 	s := gin.Default()
-	if err := s.SetTrustedProxies(trustedProxies()); err != nil {
+	if err := s.SetTrustedProxies(TrustedProxies()); err != nil {
 		return nil, fmt.Errorf("set trusted proxies: %w", err)
 	}
 	s.RemoteIPHeaders = []string{"X-Real-IP", "X-Forwarded-For"}
@@ -117,9 +117,11 @@ func assembleEngine() (*gin.Engine, error) {
 	return s, nil
 }
 
-// trustedProxies reads KEY_TRUSTED_PROXIES; a single comma-separated string
-// (the .env / OS env form) is split into CIDRs.
-func trustedProxies() []string {
+// TrustedProxies returns the CIDRs from KEY_TRUSTED_PROXIES, or
+// DEFAULT_TRUSTED_PROXIES when unset; a comma-separated string (the .env /
+// OS env form) is split. Services building their own gin.Engine pass it to
+// SetTrustedProxies so every engine shares one default.
+func TrustedProxies() []string {
 	if !viper.IsSet(KEY_TRUSTED_PROXIES) {
 		return DEFAULT_TRUSTED_PROXIES
 	}

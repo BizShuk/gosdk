@@ -145,8 +145,13 @@ type Handlers struct {
     User *user.Handler
 }
 
-func New(h Handlers) *gin.Engine {
+func New(h Handlers) (*gin.Engine, error) {
     r := gin.New() // not gin.Default — its logger bypasses slog
+    // client IP: TRUSTED_PROXIES (default loopback + LAN) via gosdk/server
+    if err := r.SetTrustedProxies(server.TrustedProxies()); err != nil {
+        return nil, fmt.Errorf("trusted proxies: %w", err)
+    }
+    r.RemoteIPHeaders = []string{"X-Real-IP", "X-Forwarded-For"}
     r.Use(gin.Recovery(), otelgin.Middleware(model.APP_NAME), mw.CorrelationID(), mw.Helmet())
     router.HealthRouterGroup(r) // public
     router.PingRouterGroup(r)
@@ -156,9 +161,11 @@ func New(h Handlers) *gin.Engine {
     api.POST("/export", ginmw.RequirePlanOn(model.APP_NAME, "pro"), h.User.Export)
 
     web.Register(r) // frontend last: NoRoute fallback
-    return r
+    return r, nil
 }
 ```
+
+`TRUSTED_PROXIES` defaults to loopback + private ranges (RFC 1918, `fc00::/7`), so same-host Nginx, LAN proxies and Docker bridges yield the real `c.ClientIP()` with no config. Narrow it with comma-separated CIDRs; `""` trusts none. Never hand-roll the list — read it through `server.TrustedProxies()`. Nginx must overwrite the header (`proxy_set_header X-Real-IP $remote_addr;`), or clients spoof it.
 
 ## Web — frontend and its server
 
@@ -221,10 +228,13 @@ var WebCmd = &cobra.Command{
         verifier := identity.NewVerifier(keys, IDENTITY_BASE, model.APP_NAME).WithRevocations(revocations)
 
         users := usersvc.New(db.Default.DB(), &http.Client{Timeout: 10 * time.Second})
-        engine := route.New(route.Handlers{
+        engine, err := route.New(route.Handlers{
             Auth: middleware.Auth(verifier),
             User: user.New(users),
         })
+        if err != nil {
+            return err
+        }
 
         srv := &http.Server{
             Addr:              fmt.Sprintf(":%d", viper.GetInt("port")),
