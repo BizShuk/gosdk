@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/bizshuk/gosdk/v2/mw"
@@ -21,7 +22,22 @@ import (
 const (
 	defaultShutdownTimeout = 10 * time.Second
 	defaultServerPort      = 8080
+
+	// KEY_TRUSTED_PROXIES lists the CIDRs whose X-Real-IP / X-Forwarded-For
+	// headers c.ClientIP() believes. Comma-separated string or list.
+	// Unset falls back to DEFAULT_TRUSTED_PROXIES; set-but-empty trusts none.
+	KEY_TRUSTED_PROXIES = "TRUSTED_PROXIES"
 )
+
+// DEFAULT_TRUSTED_PROXIES covers loopback plus the private LAN ranges, so a
+// reverse proxy on the same host, the LAN, or a Docker bridge network works
+// without configuration. Any LAN host can therefore spoof the client IP;
+// narrow TRUSTED_PROXIES where that matters.
+var DEFAULT_TRUSTED_PROXIES = []string{
+	"127.0.0.0/8", "::1/128", // loopback
+	"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", // RFC 1918
+	"fc00::/7", // IPv6 unique local
+}
 
 // Run starts the default HTTP server and blocks until the supplied context
 // is cancelled. On cancellation it triggers a graceful shutdown with a
@@ -29,7 +45,10 @@ const (
 // fails to bind, returns a non-ErrServerClosed error, or shutdown itself
 // fails.
 func Run(ctx context.Context) error {
-	engine := assembleEngine()
+	engine, err := assembleEngine()
+	if err != nil {
+		return err
+	}
 
 	addr := fmt.Sprintf("%s:%d",
 		viper.GetString("server.host"),
@@ -82,8 +101,12 @@ func Run(ctx context.Context) error {
 //
 // Kept package-private so external callers cannot depend on the specific
 // Engine layout; tests use the same package to access it.
-func assembleEngine() *gin.Engine {
+func assembleEngine() (*gin.Engine, error) {
 	s := gin.Default()
+	if err := s.SetTrustedProxies(trustedProxies()); err != nil {
+		return nil, fmt.Errorf("set trusted proxies: %w", err)
+	}
+	s.RemoteIPHeaders = []string{"X-Real-IP", "X-Forwarded-For"}
 	s.Use(mw.CorrelationID())
 	s.Use(mw.Helmet())
 
@@ -91,7 +114,24 @@ func assembleEngine() *gin.Engine {
 	router.HealthRouterGroup(s)
 	router.PingRouterGroup(s)
 
-	return s
+	return s, nil
+}
+
+// trustedProxies reads KEY_TRUSTED_PROXIES; a single comma-separated string
+// (the .env / OS env form) is split into CIDRs.
+func trustedProxies() []string {
+	if !viper.IsSet(KEY_TRUSTED_PROXIES) {
+		return DEFAULT_TRUSTED_PROXIES
+	}
+	var out []string
+	for _, v := range viper.GetStringSlice(KEY_TRUSTED_PROXIES) {
+		for _, p := range strings.Split(v, ",") {
+			if p = strings.TrimSpace(p); p != "" {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
 }
 
 func serverPort() int {

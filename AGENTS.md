@@ -289,6 +289,7 @@ gosdk/
 - `pstate` 節點圖是 Sugiyama 分層圖的簡化版：依深度（或 priority）分欄，跨多欄的連線在中間欄插入 dummy 佔位，barycenter 上下各掃三輪減少交叉。連線走欄間通道的垂直主幹：多來源的目標用自己的主幹（fan-in 匯成一條），單一來源的目標沿用來源的主幹（fan-out 從一條分出）——兩種都用「每個來源一條」或「每個目標一條」時，平行 build 這種多對多的形狀會變成一叢 `┼┼┼┼`。整張圖畫在可比畫面大的虛擬 `canvas`，每格記連線方向位元再轉成 box-drawing 字元，viewport 依 `ScrollX/ScrollY` 輸出。橫向平移不能只靠 `shift+wheel`：VS Code 系列（含 Antigravity）的 terminal 是 xterm.js，其 `consumeWheelEvent` 寫死 `if (deltaY === 0 || shiftKey) return 0`，帶 shift 的滾輪與水平捲動（`deltaX`）一律不送給程式（已在 Antigravity 內建的 xterm.js 原始碼確認）；`option+wheel` 會照常送出且帶 Alt 位元，因此另有三條路——方向鍵選取時橫向置中（每次換欄畫面都會動）、`<` `>` / `shift+←→` 純平移、`option+wheel` 以及「圖高度放得下時一般滾輪即左右平移」。終端機實際送出哪些滑鼠事件可用 `go run ./cmd/sample/mousescroll` 檢查。box-drawing 字元屬 East Asian Ambiguous，在設定成「ambiguous = 寬」的 CJK 終端機會錯位，這是畫成真正的圖必須付出的代價；狀態標記與甘特圖仍只用 ASCII 與背景色
 - `pstate` 版面`矮而寬`：graph 預設 15 列、log 預設 5 列，畫面只佔需要的列數。滑鼠點擊「先選取、再點一次才重試」，避免只想看錯誤訊息就誤觸重跑。每個可拖曳邊界都是它上方區塊的下緣（divider = graph 下緣、footer = log 下緣）
 - CSV 處理使用歸檔標記檔（`.archived`）防止重複處理：以簡單的檔案系統機制取代資料庫或 Redis 的已處理紀錄
+- `TRUSTED_PROXIES` 預設信任 loopback + 私有網段 (RFC 1918, `fc00::/7`)：同機 Nginx, LAN 與 Docker bridge 免設定即拿到真實 client IP (`X-Real-IP` 優先)。代價是 LAN 內任何主機都能偽造來源 IP；需要時以逗號分隔的 CIDR 收窄，設為空字串則不信任任何 proxy。設定在 `server.assembleEngine` (engine 建構)，不是 middleware
 - Helmet 中介層採用靜態安全標頭：直接在 response header 注入 `X-Content-Type-Options`、`X-Frame-Options`、`CSP` 等，不依賴外部套件
 - 排程器採用極簡設計：`Scheduler` 僅負責按 `Interval` 觸發 `Job.Fn`，錯誤處理、日誌、重試等策略完全由呼叫方透過 `Job.OnError` 自行決定
 - `Notifier` 介面保持單一方法（`Notify`）：不綁定特定訊息格式，呼叫方自行序列化 summary 字串，使通知器可輕易替換或組合

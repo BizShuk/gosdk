@@ -8,11 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/spf13/viper"
 )
 
 func TestAssembleEngine_Ping(t *testing.T) {
-	engine := assembleEngine()
+	engine := mustEngine(t)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/ping/", nil)
 	engine.ServeHTTP(rec, req)
@@ -30,7 +31,7 @@ func TestAssembleEngine_Ping(t *testing.T) {
 }
 
 func TestAssembleEngine_Health(t *testing.T) {
-	engine := assembleEngine()
+	engine := mustEngine(t)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	engine.ServeHTTP(rec, req)
@@ -41,7 +42,7 @@ func TestAssembleEngine_Health(t *testing.T) {
 }
 
 func TestAssembleEngine_Stats(t *testing.T) {
-	engine := assembleEngine()
+	engine := mustEngine(t)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/stats", nil)
 	engine.ServeHTTP(rec, req)
@@ -59,7 +60,7 @@ func TestAssembleEngine_Stats(t *testing.T) {
 }
 
 func TestAssembleEngine_NotFound(t *testing.T) {
-	engine := assembleEngine()
+	engine := mustEngine(t)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/this-does-not-exist", nil)
 	engine.ServeHTTP(rec, req)
@@ -102,5 +103,60 @@ func TestRun_GracefulShutdown(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("Run did not return within 2s of ctx cancellation")
+	}
+}
+
+func mustEngine(t *testing.T) *gin.Engine {
+	t.Helper()
+	engine, err := assembleEngine()
+	if err != nil {
+		t.Fatalf("assembleEngine: %v", err)
+	}
+	return engine
+}
+
+func clientIP(t *testing.T, remote, realIP string) string {
+	t.Helper()
+	engine := mustEngine(t)
+	engine.GET("/__ip", func(c *gin.Context) { c.String(http.StatusOK, c.ClientIP()) })
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/__ip", nil)
+	req.RemoteAddr = remote + ":1234"
+	req.Header.Set("X-Real-IP", realIP)
+	engine.ServeHTTP(rec, req)
+	return rec.Body.String()
+}
+
+func TestTrustedProxies_DefaultTrustsLAN(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	for _, remote := range []string{"127.0.0.1", "192.168.1.200", "172.18.0.5", "10.1.2.3"} {
+		if got := clientIP(t, remote, "203.0.113.9"); got != "203.0.113.9" {
+			t.Errorf("remote %s: want header IP, got %q", remote, got)
+		}
+	}
+	if got := clientIP(t, "198.51.100.7", "203.0.113.9"); got != "198.51.100.7" {
+		t.Errorf("public remote: header must be ignored, got %q", got)
+	}
+}
+
+func TestTrustedProxies_Override(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	viper.Set(KEY_TRUSTED_PROXIES, "127.0.0.1/32, ::1/128")
+	if got := clientIP(t, "192.168.1.200", "203.0.113.9"); got != "192.168.1.200" {
+		t.Errorf("LAN not trusted after override: got %q", got)
+	}
+	if got := clientIP(t, "127.0.0.1", "203.0.113.9"); got != "203.0.113.9" {
+		t.Errorf("loopback trusted: got %q", got)
+	}
+}
+
+func TestTrustedProxies_EmptyTrustsNone(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	viper.Set(KEY_TRUSTED_PROXIES, "")
+	if got := clientIP(t, "127.0.0.1", "203.0.113.9"); got != "127.0.0.1" {
+		t.Errorf("empty must trust none: got %q", got)
 	}
 }
