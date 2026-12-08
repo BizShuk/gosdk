@@ -466,7 +466,7 @@ metric.CobraCMDHook(rootCmd)
 
 本 repo 已附 `.claude-plugin/plugin.json`，可直接作為 Claude Code plugin 載入，提供下列元件：
 
-- `Skills (2)`：`golang-dev`、`golang-review`
+- `Skills (4)`：`golang-dev`、`golang-review`、`golang-advanced-structure`、`golang-performance`
 - `Agents (1)`：`golang-refactor`
 
 `安裝方式 (Installation):`
