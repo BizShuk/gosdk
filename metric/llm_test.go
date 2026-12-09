@@ -11,14 +11,15 @@ import (
 func TestLLMTokenUsageConvertToMetric(t *testing.T) {
 	ts := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	u := LLMTokenUsage{
-		Service:      "vidnote",
-		Provider:     "minimax",
-		Model:        "MiniMax-M2.5",
-		Operation:    "consolidate",
-		InputTokens:  1200,
-		OutputTokens: 300,
-		CachedTokens: 150,
-		CostUSD:      0.0125,
+		Service:          "vidnote",
+		Provider:         "minimax",
+		Model:            "MiniMax-M2.5",
+		Operation:        "consolidate",
+		InputTokens:      1200,
+		OutputTokens:     300,
+		CacheReadTokens:  150,
+		CacheWriteTokens: 80,
+		CostUSD:          0.0125,
 		Tags: map[string]string{
 			"prompt_version": "v6",
 			"service":        "should-not-override",
@@ -28,8 +29,8 @@ func TestLLMTokenUsageConvertToMetric(t *testing.T) {
 	}
 
 	got := u.ConvertToMetric()
-	if len(got) != 4 {
-		t.Fatalf("len(ConvertToMetric()) = %d, want 4", len(got))
+	if len(got) != 5 {
+		t.Fatalf("len(ConvertToMetric()) = %d, want 5", len(got))
 	}
 
 	check := func(idx int, name string, wantVal any, tokenType string) {
@@ -68,8 +69,9 @@ func TestLLMTokenUsageConvertToMetric(t *testing.T) {
 
 	check(0, MetricLLMTokens, int64(1200), TokenTypeInput)
 	check(1, MetricLLMTokens, int64(300), TokenTypeOutput)
-	check(2, MetricLLMTokens, int64(150), TokenTypeCached)
-	check(3, MetricLLMCostUSD, float64(0.0125), "")
+	check(2, MetricLLMTokens, int64(150), TokenTypeCacheRead)
+	check(3, MetricLLMTokens, int64(80), TokenTypeCacheWrite)
+	check(4, MetricLLMCostUSD, float64(0.0125), "")
 }
 
 func TestLLMTokenUsageEmptyOrNoService(t *testing.T) {

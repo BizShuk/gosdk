@@ -8,16 +8,17 @@ import (
 
 const (
 	// MetricLLMTokens records per-call LLM token usage partitioned by token_type
-	// ("input", "output", "cached") and standard labels ("service", "provider",
+	// ("input", "output", "cache_read", "cache_write") and standard labels ("service", "provider",
 	// "model", "operation").
 	MetricLLMTokens = "llm_tokens"
 
 	// MetricLLMCostUSD records per-call LLM spend in USD when CostUSD > 0.
 	MetricLLMCostUSD = "llm_cost_usd"
 
-	TokenTypeInput  = "input"
-	TokenTypeOutput = "output"
-	TokenTypeCached = "cached"
+	TokenTypeInput      = "input"
+	TokenTypeOutput     = "output"
+	TokenTypeCacheRead  = "cache_read"
+	TokenTypeCacheWrite = "cache_write"
 )
 
 // LLMTokenUsage captures token consumption from a single LLM call.
@@ -38,9 +39,14 @@ type LLMTokenUsage struct {
 	// "backfill_terms", "chat", "translate").
 	Operation string
 
-	InputTokens  int64
-	OutputTokens int64
-	CachedTokens int64
+	// The four token counts are disjoint and sum to the call total.
+	// InputTokens excludes cache reads and cache writes: callers whose provider
+	// reports input including cached tokens (OpenAI prompt_tokens, agentsdk
+	// Usage.InputTokens) must subtract them first.
+	InputTokens      int64
+	OutputTokens     int64
+	CacheReadTokens  int64
+	CacheWriteTokens int64
 
 	// CostUSD is optional; when > 0 an additional llm_cost_usd sample is emitted.
 	CostUSD float64
@@ -109,7 +115,8 @@ func (u LLMTokenUsage) ConvertToMetric() []Metric {
 
 	appendToken(TokenTypeInput, u.InputTokens)
 	appendToken(TokenTypeOutput, u.OutputTokens)
-	appendToken(TokenTypeCached, u.CachedTokens)
+	appendToken(TokenTypeCacheRead, u.CacheReadTokens)
+	appendToken(TokenTypeCacheWrite, u.CacheWriteTokens)
 
 	if u.CostUSD > 0 {
 		out = append(out, Metric{
