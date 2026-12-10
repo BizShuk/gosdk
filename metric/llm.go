@@ -15,6 +15,10 @@ const (
 	// MetricLLMCostUSD records per-call LLM spend in USD when CostUSD > 0.
 	MetricLLMCostUSD = "llm_cost_usd"
 
+	// MetricLLMRequests records per-call LLM request outcomes (value 1)
+	// partitioned by status ("success", "failure", "timeout").
+	MetricLLMRequests = "llm_requests"
+
 	TokenTypeInput      = "input"
 	TokenTypeOutput     = "output"
 	TokenTypeCacheRead  = "cache_read"
@@ -28,6 +32,9 @@ type LLMTokenUsage struct {
 	// Service is the required workspace service name (compose service / Grafana
 	// folder name, e.g. "vidnote", "stts").
 	Service string
+
+	// Host is the optional short hostname when a service runs on multiple hosts.
+	Host string
 
 	// Provider is the upstream model provider (e.g. "minimax", "openai", "anthropic").
 	Provider string
@@ -51,6 +58,10 @@ type LLMTokenUsage struct {
 	// CostUSD is optional; when > 0 an additional llm_cost_usd sample is emitted.
 	CostUSD float64
 
+	// Status is optional ("success", "failure", "timeout"); when non-empty an
+	// llm_requests sample with value 1 is emitted.
+	Status string
+
 	// Tags holds optional low-cardinality extra labels (e.g. "prompt_version",
 	// "endpoint"). Core labels (service, provider, model, operation, token_type)
 	// take precedence and are never overwritten by Tags.
@@ -71,6 +82,9 @@ func (u LLMTokenUsage) baseTags() map[string]string {
 	}
 	if u.Service != "" {
 		tags["service"] = u.Service
+	}
+	if u.Host != "" {
+		tags["host"] = u.Host
 	}
 	if u.Provider != "" {
 		tags["provider"] = u.Provider
@@ -124,6 +138,17 @@ func (u LLMTokenUsage) ConvertToMetric() []Metric {
 			Time:  ts,
 			Value: u.CostUSD,
 			Tags:  maps.Clone(base),
+		})
+	}
+
+	if u.Status != "" {
+		reqTags := maps.Clone(base)
+		reqTags["status"] = u.Status
+		out = append(out, Metric{
+			Name:  MetricLLMRequests,
+			Time:  ts,
+			Value: 1,
+			Tags:  reqTags,
 		})
 	}
 
