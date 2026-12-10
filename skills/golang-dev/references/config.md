@@ -16,7 +16,7 @@ Search (first hit wins per filename): `.` → `./conf` → `GetAppConfigDir()`. 
 | json | `settings.json` | `settings.local.json` |
 | yaml | `config.yaml` | `config.local.yaml` |
 
-Merge (later wins): `WithDefaultValue` → OS env → yaml → json → vault → env; `.local` beats its base, so `.env.local` is top. Files beat OS env: an env var only fills a key no file sets (compose `environment:` cannot override a file value). Call `viper.SetDefault` **after** `Default()`. `viper.Set` is for tests/computed values only.
+Merge (later wins): `WithDefaultValue` → OS env → `config.yaml` → `config.local.yaml` → `settings.json` → `settings.local.json` → `.env` → `.env.vault` → `.env.local.vault` → `.env.local`. Vault sits between the two dotenv files; `.env.local` is top. Files beat OS env: an env var only fills a key no file sets (compose `environment:` cannot override a file value). Call `viper.SetDefault` **after** `Default()`. `viper.Set` is for tests/computed values only.
 
 In files, `.` nests and `_` is literal — `a.b.c` ≠ `a_b_c`. OS env is `UPPER(key)` with `.` → `_` (`SERVER_PORT` fills `server.port`, `LOG_LEVEL` fills `log_level`). No `SetEnvPrefix`, no `SetEnvKeyReplacer`.
 

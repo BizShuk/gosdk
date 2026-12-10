@@ -49,13 +49,14 @@ reads A_B_C and log_level reads LOG_LEVEL.
 --update, --add and --delete write to one of the six writable config files.
 By default the target is ` + config.LOCAL_SETTINGS_FILE + ` — the last file the
 JSON loader merges, so a value written there overrides every JSON and YAML file
-but neither .env nor an environment variable. Pass --file to choose a different
-target from the list the config package actually loads.
+and any OS environment variable, but not .env, the vault files, or .env.local.
+Pass --file to choose a different target from the list the config package
+actually loads.
 
 Precedence, lowest to highest:
 
-    default < config.yaml < config.local.yaml < settings.json < settings.local.json
-              < .env.vault < .env.local.vault < .env < .env.local
+    default < OS env < config.yaml < config.local.yaml < settings.json < settings.local.json
+              < .env < .env.vault < .env.local.vault < .env.local
 
 "default" is the JSON the application passed to config.WithDefaultValue; it
 lives in the binary, not in a file, so it shows with source "default" and

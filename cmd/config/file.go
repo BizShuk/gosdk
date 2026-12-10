@@ -44,9 +44,9 @@ var configFilePrecedence = []string{
 	"config.local.yaml",
 	"settings.json",
 	"settings.local.json",
+	".env",
 	".env.vault",
 	".env.local.vault",
-	".env",
 	".env.local",
 }
 

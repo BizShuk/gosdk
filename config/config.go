@@ -125,18 +125,18 @@ func Default(opts ...ConfigOption) {
 //
 // 整體優先權，低到高（後者覆蓋前者）：
 //
-//	WithDefaultValue < OS env < config.yaml < settings.json < .env.vault < .env
+//	WithDefaultValue < OS env < config.yaml < config.local.yaml
+//	  < settings.json < settings.local.json
+//	  < .env < .env.vault < .env.local.vault < .env.local
 //
-// 每種格式內 base 檔先載、.local 檔後載，所以 .env.local 是最高的一層。
+// yaml、json、vault 仍是 base 再 .local。.env 與 .env.local 被拆開，
+// vault 夾在中間，所以 .env.local 仍是最高的一層。
 //
 // 設定檔寫進 override 層（viper.Set）而非 config 層，是讓檔案勝過 OS env 的
 // 唯一方式：viper 查值固定 override > env > config > default，而 env 必須維持
 // 讀值時才查——把整份 environ 載入 viper 會讓 AllSettings() 帶出每一個環境
 // 變數，包括 shell 裡的 secret。代價：之後對同一個 key 呼叫 MergeConfigMap /
 // SetDefault 都蓋不過設定檔，只有 viper.Set 可以。
-//
-// .env.vault 排在 .env 之下：vault 是`可提交`的檔案，代表整個團隊共用的值，
-// 而 .env 是開發者自己機器上的覆寫。
 //
 // 供 Default() 首次載入與 watcher reload 共用。
 func loadAllConfigs() error {
@@ -146,14 +146,23 @@ func loadAllConfigs() error {
 	return nil
 }
 
-// fileSettings 依優先權合併所有設定檔（yaml → json → vault → env）。
+// fileSettings 依優先權合併所有設定檔。
+// .env.local 必須單獨晚於 vault：NewEnvConfig().Load() 會把 .env 與
+// .env.local 合成一份，整份合併會讓 .env 也蓋過 vault。
 func fileSettings() map[string]any {
 	files := viper.New()
 	files.MergeConfigMap(NewYamlConfig().Load().AllSettings())
 	files.MergeConfigMap(NewJsonConfig().Load().AllSettings())
+	files.MergeConfigMap(dotenvFile(".env"))
 	files.MergeConfigMap(NewVaultConfig().Load().AllSettings())
-	files.MergeConfigMap(NewEnvConfig().Load().AllSettings())
+	files.MergeConfigMap(dotenvFile(".env.local"))
 	return files.AllSettings()
+}
+
+func dotenvFile(name string) map[string]any {
+	v := viper.New()
+	mergeNamedFiles(v, "dotenv", name)
+	return v.AllSettings()
 }
 
 // bindAllEnvVars walks viper.AllSettings() recursively and calls viper.BindEnv

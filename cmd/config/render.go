@@ -111,7 +111,7 @@ func RenderSourceTable(sources []sdkconfig.Source) string {
 
 	fmt.Fprintf(&out, "\nsearched, in order: %s\n",
 		strings.Join(displaySearchPaths(), "  ->  "))
-	fmt.Fprintln(&out, "listed lowest precedence first; OS environment variables override every file")
+	fmt.Fprintln(&out, "listed lowest precedence first; a file overrides an OS environment variable")
 	return out.String()
 }
 

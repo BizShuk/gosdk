@@ -141,7 +141,7 @@ func TestKeyFilesOverrideEnvVar(t *testing.T) {
 //
 // 跨格式設定優先權（後載入者覆蓋先載入者）：
 //
-//	OS 環境變數 < config.yaml < config.local.yaml < settings.json < settings.local.json < .env < .env.local
+//	OS 環境變數 < config.yaml < config.local.yaml < settings.json < settings.local.json < .env < .env.vault < .env.local.vault < .env.local
 func TestKeySourcePrecedence(t *testing.T) {
 	loadFixture(t, map[string]string{
 		"config.yaml":         "shared: 3-yaml\nonly_yaml: yaml\n",

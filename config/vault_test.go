@@ -146,8 +146,8 @@ func TestLoadFile_VaultLayerFailsWithoutPassword(t *testing.T) {
 	}
 }
 
-// Cross-format precedence: the vault sits above settings.json and below .env,
-// so a committed secret loses to a developer's local override.
+// Cross-format precedence among the top files, low to high:
+// settings.json < .env < .env.vault < .env.local.vault < .env.local.
 func TestLoadAllConfigs_VaultPrecedence(t *testing.T) {
 	wd, _ := sourceFixture(t, "")
 	t.Setenv(VAULT_PASSWORD_ENV, "pw")
@@ -155,19 +155,24 @@ func TestLoadAllConfigs_VaultPrecedence(t *testing.T) {
 	t.Cleanup(viper.Reset)
 
 	writeFile(t, wd, "settings.json", `{"API_KEY": "from-json", "TOKEN": "json-token"}`)
+	writeFile(t, wd, ".env", "API_KEY=from-env\nONLY_ENV=from-env\n")
 	writeVault(t, wd, VAULT_FILE, "pw", map[string]any{
 		"API_KEY": "from-vault",
 		"DB_DSN":  "vault-dsn",
 	})
-	writeFile(t, wd, ".env", "API_KEY=from-env\n")
+	writeVault(t, wd, VAULT_LOCAL_FILE, "pw", map[string]any{
+		"API_KEY": "from-local-vault",
+	})
+	writeFile(t, wd, ".env.local", "DB_DSN=from-local\n")
 
 	if err := loadAllConfigs(); err != nil {
 		t.Fatalf("loadAllConfigs: %v", err)
 	}
 	for key, want := range map[string]string{
-		"API_KEY": "from-env",   // .env outranks the vault
-		"DB_DSN":  "vault-dsn",  // only the vault has it
-		"TOKEN":   "json-token", // the vault does not clear other layers
+		"API_KEY":  "from-local-vault", // .env.local.vault beats .env and .env.vault
+		"DB_DSN":   "from-local",       // .env.local beats the vault
+		"ONLY_ENV": "from-env",         // a higher file does not clear other keys
+		"TOKEN":    "json-token",
 	} {
 		if got := viper.GetString(key); got != want {
 			t.Errorf("viper.GetString(%q) = %q, want %q", key, got, want)

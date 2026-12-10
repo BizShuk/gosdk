@@ -38,9 +38,9 @@ var sourceCatalog = []Source{
 	{Layer: "yaml", Name: "config.local.yaml"},
 	{Layer: "json", Name: "settings.json"},
 	{Layer: "json", Name: "settings.local.json"},
+	{Layer: "env", Name: ".env"},
 	{Layer: "vault", Name: VAULT_FILE},
 	{Layer: "vault", Name: VAULT_LOCAL_FILE},
-	{Layer: "env", Name: ".env"},
 	{Layer: "env", Name: ".env.local"},
 }
 

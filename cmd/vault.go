@@ -52,10 +52,9 @@ build agent or a long-lived shell never has to hold the master password.
 Precedence when the application loads its configuration, lowest to highest:
 
     config.yaml < config.local.yaml < settings.json < settings.local.json
-              < ` + VAULT_FILE + ` < .env.local.vault < .env < .env.local
+              < .env < ` + VAULT_FILE + ` < .env.local.vault < .env.local
 
-The vault sits below .env on purpose: it holds the values the whole team
-shares, and a committed file must not override a developer's own machine.`,
+.env.local overrides the vault. The vault overrides plaintext .env.`,
 	Example: `  # encrypt .env into .env.vault, then delete the plaintext
   app vault encrypt
 

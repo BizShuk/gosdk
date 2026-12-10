@@ -50,14 +50,11 @@ type AppSettings struct {
 }
 
 func main() {
-	// Default() 內部依序合併：
-	//   1) .env              <- 共用
-	//   2) .env.local        <- 本地覆蓋 (覆蓋 1)
-	//   3) config.yaml       <- 共用 YAML 設定
-	//   4) config.local.yaml <- 本地 YAML 覆蓋 (覆蓋 3)
-	//   5) settings.json     <- 共用 JSON 設定
-	//   6) settings.local.json <- 本地 JSON 覆蓋 (覆蓋 5)
-	//   7) APP_* 環境變數    <- 最高優先序 (覆蓋 1-6)
+	// Default() 低到高：
+	//   WithDefaultValue < OS env (UPPER(key), 無前綴)
+	//   < config.yaml < config.local.yaml
+	//   < settings.json < settings.local.json
+	//   < .env < .env.vault < .env.local.vault < .env.local
 	//
 	// 設定檔搜尋目錄固定為：.、./conf、~/.config/<appName>(需 WithAppName)。
 	// ./conf 已是預設搜尋目錄，無須額外指定。
@@ -95,10 +92,9 @@ func main() {
 	// 若某個 base 檔案不存在，日誌會顯示 "not found. Using defaults"
 	//
 	// 設定優先序（後者覆蓋前者）：
-	//   1) .env + .env.local
-	//   2) config.yaml + config.local.yaml
-	//   3) settings.json + settings.local.json
-	//   4) APP_* 環境變數 (最高優先)
+	//   OS env < config.yaml < config.local.yaml
+	//   < settings.json < settings.local.json
+	//   < .env < .env.vault < .env.local.vault < .env.local
 	// slog.Debug("---- config sources ----")
 	// slog.Debug(".env.local", "note", "see 'EnvConfig used:' log")
 	// slog.Debug("config.local.yaml", "note", "see 'YamlConfig used:' log")
