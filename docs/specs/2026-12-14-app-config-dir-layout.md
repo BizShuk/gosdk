@@ -111,20 +111,20 @@ gosdk 已定義 `GetAppConfigDir()` (`~/.config/<app>`), `GetAppDataDir()` (`dat
 
 ## 現況偏差 (Drift, from names only)
 
-以下分類只依檔名推論, 未讀內容 (`推論`), 搬移前需由各 repo 確認.
+以下分類只依檔名推論, 未讀內容. 2026-12-14 處理結果:
 
-| app | 現況 | 目標 |
-| --- | --- | --- |
-| `disk-analyzer`, `dux` | `log/` 與 `logs/` 並存 | 併入 `logs/` |
-| 25 個 `*.bak` (含 `stts`, `upasspdf`, `img`, `identity`, `msghub` 等) | 根目錄 | `backup/` |
-| `vidnote` | `default.db` 在根目錄 | `data/default.db` |
-| `pm2`, `inf` | `*.lock`, `pm2.sock` 在根目錄 | `run/` |
-| `identity` | `signing_key.pem` | `secrets/` |
-| `seo` | `gsc-sa.json` | `secrets/` |
-| `vdl` | `youtube_client_secret.json`, `youtube_token.json` | `secrets/` |
-| `vidnote` | `instagram.cookies.txt` | `secrets/` |
-| `ptt-agent` | `watcher-state.json` | `data/` |
-| `vidnote` | `sources.yaml` | `data/` 或併入 `settings.json` |
-| `gameboy-rpg` | `gameboy-rpg.yaml` | 改名 `config.yaml` 或移入 `data/` |
-| `find-activity` | `post.db.bak` | `backup/` |
-| `stock` | `.DS_Store` | 刪除 |
+| app | 現況 | 目標 | 狀態 |
+| --- | --- | --- | --- |
+| `disk-analyzer`, `dux` | 空的 `log/` 與 `logs/` 並存 | 併入 `logs/` | 已刪除空目錄 |
+| 25 個 `*.bak` | 根目錄 | `backup/` | 已刪除 |
+| `vidnote` | 0 byte `default.db` 在根目錄 | `data/default.db` | 已刪除 (資料庫走 `DB_DSN`) |
+| `pm2` | `daemon.lock`, `pm2.sock` | `run/` | 已搬移 |
+| `inf` | `deploy-<env>.lock` | `run/` | 已搬移 |
+| `identity` | `signing_key.pem` (本機與 liva) | `secrets/` | 已搬移 |
+| `seo` | `gsc-sa.json` | `secrets/` | 已搬移 |
+| `vdl` | `youtube_client_secret.json`, `youtube_token.json` | `secrets/` | 已搬移 |
+| `vidnote` | `instagram.cookies.txt` | `secrets/` | 已搬移 |
+| `ptt-agent` | `watcher-state.json` | `data/` | 已搬移 |
+| `vidnote` | `sources.yaml` | `data/` | 已搬移 |
+| `stock` | `.DS_Store` | 刪除 | 已刪除 |
+| `gameboy-rpg` | `gameboy-rpg.yaml` | 改名 `config.yaml` 或移入 `data/` | 待定: 無程式碼引用 |
