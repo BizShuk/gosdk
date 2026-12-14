@@ -94,6 +94,17 @@ func TestGetAppDataAndLogsDirsFollowConfigDir(t *testing.T) {
 	if got, want := GetAppLogsDir(), filepath.Join(base, "logs"); got != want {
 		t.Errorf("GetAppLogsDir() = %q, want %q", got, want)
 	}
+	for name, got := range map[string]string{
+		"secrets": GetAppSecretsDir(),
+		"assets":  GetAppAssetsDir(),
+		"run":     GetAppRunDir(),
+		"tmp":     GetAppTmpDir(),
+		"backup":  GetAppBackupDir(),
+	} {
+		if want := filepath.Join(base, name); got != want {
+			t.Errorf("%s dir = %q, want %q", name, got, want)
+		}
+	}
 }
 
 // WithConfigDir must beat both halves of the derived path — the app name and
@@ -125,6 +136,17 @@ func TestWithConfigDirOverridesAppNameAndXDG(t *testing.T) {
 	}
 	if got, want := GetAppLogsDir(), filepath.Join(forced, "logs"); got != want {
 		t.Errorf("GetAppLogsDir() = %q, want %q", got, want)
+	}
+	for name, got := range map[string]string{
+		"secrets": GetAppSecretsDir(),
+		"assets":  GetAppAssetsDir(),
+		"run":     GetAppRunDir(),
+		"tmp":     GetAppTmpDir(),
+		"backup":  GetAppBackupDir(),
+	} {
+		if want := filepath.Join(forced, name); got != want {
+			t.Errorf("%s dir = %q, want %q", name, got, want)
+		}
 	}
 }
 

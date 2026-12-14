@@ -250,14 +250,45 @@ func GetAppName() string {
 	return appName
 }
 
-// GetAppLogDir returns the application log directory: ~/.config/appName/log
+// GetAppLogsDir returns the application log directory: ~/.config/appName/logs
 func GetAppLogsDir() string {
 	return filepath.Join(GetAppConfigDir(), "logs")
 }
 
-// GetAppDataDir returns the application data directory: ~/.config/appName/data
+// GetAppDataDir returns the application's persistent state directory
+// (default.db, *.jsonl, state json): ~/.config/appName/data
 func GetAppDataDir() string {
 	return filepath.Join(GetAppConfigDir(), "data")
+}
+
+// GetAppSecretsDir returns the directory for credentials that are not viper
+// sources (keys, OAuth tokens, cookies, service accounts): ~/.config/appName/secrets
+func GetAppSecretsDir() string {
+	return filepath.Join(GetAppConfigDir(), "secrets")
+}
+
+// GetAppAssetsDir returns the directory for images and other static media:
+// ~/.config/appName/assets
+func GetAppAssetsDir() string {
+	return filepath.Join(GetAppConfigDir(), "assets")
+}
+
+// GetAppRunDir returns the directory for runtime files (lock, socket, pid)
+// that are meaningless once the process exits: ~/.config/appName/run
+func GetAppRunDir() string {
+	return filepath.Join(GetAppConfigDir(), "run")
+}
+
+// GetAppTmpDir returns the scratch directory; it may be deleted at any time
+// and the app must not rely on it existing: ~/.config/appName/tmp
+func GetAppTmpDir() string {
+	return filepath.Join(GetAppConfigDir(), "tmp")
+}
+
+// GetAppBackupDir returns the directory for <file>.<YYYYMMDD-HHMMSS> backups,
+// which never stay in the config root: ~/.config/appName/backup
+func GetAppBackupDir() string {
+	return filepath.Join(GetAppConfigDir(), "backup")
 }
 
 func SetAppName(name string) {

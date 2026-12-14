@@ -66,6 +66,7 @@ gosdk/
 ├── config/                  # 設定管理模組
 │   ├── config.go            # Config 介面、Default()、configBaseDir()/appConfigDirFor()
 │   │                        # GetAppConfigDir() / GetAppDataDir() / GetAppLogsDir()
+│   │                        # GetAppSecretsDir() / GetAppAssetsDir() / GetAppRunDir() / GetAppTmpDir() / GetAppBackupDir()
 │   │                        # GetConfigDir() / SetConfigDir()（WithConfigDir 的命令式版本）
 │   ├── config_test.go       # 基本設定載入測試
 │   ├── appdir_test.go       # XDG_CONFIG_HOME 解析、空 appName 契約、seed 與讀取同目錄
