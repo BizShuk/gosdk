@@ -114,7 +114,7 @@ func (h *Handler) Me(c *gin.Context) {
 }
 ```
 
-Request structs: `c.ShouldBindJSON` then `Validate()` built on `gosdk/validator`. HTTP status mapping and error logging happen **only** in the handler.
+Request structs: `c.ShouldBindJSON` then `Validate()` built on `gosdk/validator`. HTTP status mapping and error logging happen **only** in the handler. Every error path that returns `5xx` (or unexpected `err`) **must** log via `slog.ErrorContext(c, ..., "correlation_id", mw.GetCorrelationID(c), "err", err)` before responding with a generic error body (never swallow `err` into `{"error": "internal"}` silently).
 
 ## Service
 
