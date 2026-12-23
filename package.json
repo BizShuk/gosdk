@@ -10,6 +10,7 @@
         "lint": "gofmt -l . && go vet ./...",
         "clean": "rm -rf bin",
         "run:generate": "go generate ./...",
-        "ci": "npm run lint && npm run test && npm run build"
+        "ci": "npm run lint && npm run test && npm run build",
+        "run:setup": "./scripts/run.sh"
     }
 }
