@@ -2,7 +2,7 @@
 
 ```go
 config.Default(config.WithAppName("myapp"))
-log.Init() // LOG_LEVEL + LOG_FORMAT → slog.SetDefault(); stdout
+log.Init() // stdout/stderr, and <config>/logs/YYYY-MM-DD.log kept 7 days
 slog.Info("server started", "port", 8080)
 slog.Error("query failed", "err", err)
 ```

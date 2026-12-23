@@ -124,6 +124,7 @@ func TestInitDefaultValues(t *testing.T) {
 	// 清除 env var 確保走預設值
 	os.Unsetenv("LOG_LEVEL")
 	os.Unsetenv("LOG_FORMAT")
+	configure(nil)
 
 	// 不設定 LOG_LEVEL / LOG_FORMAT，預期 GetLogLevel / parseFormat 走預設
 	if got := GetLogLevel(); got != slog.LevelInfo {
