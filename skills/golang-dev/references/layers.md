@@ -7,6 +7,7 @@ main.go                  # cmd.Execute() only
 cmd/
   root.go
   web.go                 # WebCmd — the trigger: wire concretes, build the engine, serve
+  serve.go               # ServeCmd — the trigger instead of web.go when the backend is its own server (see Trigger)
   web/                   # only when `web` has subcommands, one file per verb
     routes.go            #   RoutesCmd — print the route table
 handler/
@@ -32,7 +33,7 @@ model/
 
 | Layer | Package | Does | Must not import |
 | ----- | ------- | ---- | --------------- |
-| Trigger | `cmd/web.go` | `db.Init`, identity verifier, construct svc → handler, `route.New`, run `http.Server` | — (the only place concretes are wired) |
+| Trigger | `cmd/web.go`, or `cmd/serve.go` for a separate backend | `db.Init`, identity verifier, construct svc → handler, `route.New`, run `http.Server` | — (the only place concretes are wired) |
 | Route | `handler/route` | engine, global middleware, gosdk routers, per-group auth / plan gates, `METHOD path → handler` | `svc/`, gorm |
 | Web | `handler/web` | frontend source; embed its build and serve static assets + SPA fallback | `svc/`, `handler/<domain>`, gorm |
 | Middleware | `handler/middleware` | cross-cutting `gin.HandlerFunc`; deps via constructor params | `handler/<domain>`, `svc/` |
@@ -198,6 +199,33 @@ func Register(r *gin.Engine) {
 `route.New` calls `web.Register(r)` last, after every API group. Build order: `npm --prefix handler/web run build` before `go build` (embed fails on a missing `dist/`); commit a placeholder `dist/index.html` or build it in the Dockerfile's node stage. Dev: run vite with `server.proxy['/api']` pointing at the Go port, so there is no CORS.
 
 ## Trigger
+
+Which command starts what:
+
+| Servers | `cmd/serve.go` (`ServeCmd`) | `cmd/web.go` (`WebCmd`) |
+| ------- | --------------------------- | ----------------------- |
+| One process, API + embedded pages | — | everything below |
+| API only | everything below | — |
+| Backend and frontend run separately | backend: everything below | frontend only: serves the build, forwards `/api/` to the backend |
+
+A backend started as `dev:api` is always `serve`, even if it also embeds the frontend build. With both commands, `cmd/web.go` opens no database and builds no svc; each server has its own port:
+
+```go
+// cmd/web.go — frontend server, only when cmd/serve.go runs the backend
+RunE: func(c *cobra.Command, args []string) error {
+    backend, err := url.Parse(viper.GetString("api_base_url"))
+    if err != nil {
+        return err
+    }
+    r := gin.New()
+    r.Use(gin.Recovery())
+    r.Any("/api/*path", gin.WrapH(httputil.NewSingleHostReverseProxy(backend)))
+    web.Register(r)
+    // same http.Server + shutdown as below, on web_port
+}
+```
+
+The full trigger, shown as `web`; for a separate backend the same body goes in `cmd/serve.go` with `Use: "serve"`:
 
 ```go
 // cmd/web.go

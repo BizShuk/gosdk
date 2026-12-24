@@ -373,7 +373,7 @@ pip install opentelemetry-api opentelemetry-sdk slack-sdk
 ```bash
 make build          # 編譯為 bin/server
 # 或
-go build -o bin/server main.go
+go build -o /dev/null ./...
 ```
 
 ### 測試 (Test)

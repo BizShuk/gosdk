@@ -6,11 +6,11 @@
     "scripts": {
         "dev": "go run .",
         "test": "go test -v ./...",
-        "build": "go build -o bin/server main.go",
+        "build": "go build -o /dev/null ./...",
         "lint": "gofmt -l . && go vet ./...",
-        "clean": "rm -rf bin",
+        "clean": "go clean",
         "run:generate": "go generate ./...",
-        "ci": "npm run lint && npm run test && npm run build",
+        "ci": "pnpm run lint && pnpm run test && pnpm run build",
         "run:setup": "./scripts/run.sh"
     }
 }

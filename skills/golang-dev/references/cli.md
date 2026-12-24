@@ -9,6 +9,7 @@ cmd/
   logs.go      # logs (alias log)
   list.go      # list (alias l)
   ps.go        # ps — only if the app owns long-lived OS processes
+  serve.go     # serve — backend (API) server, when it is separate from the frontend (layers.md)
   web.go       # web — Gin server trigger (layers.md)
   web/         # web subcommands (routes, migrate), two-layer rule below
 ```
@@ -78,6 +79,7 @@ A package-level command keeps parsed flag state across `Execute()` in one proces
 | `list`    | `l`   | snapshot    | Domain state now, then exit |
 | `ps`      | —     | snapshot    | Live OS processes (PID first); omit if the app has no daemons |
 | `config`  | —     | snapshot    | `cmd.ConfigCmd` (+ `config default`) — do not hand-roll |
+| `serve`   | —     | server      | Backend (API) when it is separate from the frontend; then `web` is the frontend only |
 | `web`     | —     | server      | Serve only; migrations/seed are other commands |
 
 `logs` vs `list` vs `ps` are three objects — never fold with a flag. Tabular `ps`/`list` output uses `tui.Table` (`Align` one value per header: `0` left, `1` right). `config` writes `settings.local.json` only (`--update`/`--add`/`--delete`; `--source` shows provenance).
