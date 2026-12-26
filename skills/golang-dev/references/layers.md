@@ -264,14 +264,7 @@ var WebCmd = &cobra.Command{
             return err
         }
 
-        srv := &http.Server{
-            Addr:              fmt.Sprintf(":%d", viper.GetInt("port")),
-            Handler:           engine,
-            ReadHeaderTimeout: 5 * time.Second,
-            ReadTimeout:       15 * time.Second,
-            WriteTimeout:      30 * time.Second,
-            IdleTimeout:       60 * time.Second,
-        }
+        srv := server.New(fmt.Sprintf(":%d", viper.GetInt("port")), engine)
         go func() { <-ctx.Done(); srv.Shutdown(context.Background()) }()
         if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
             return err
@@ -280,6 +273,11 @@ var WebCmd = &cobra.Command{
     },
 }
 ```
+
+`server.New` returns the `*http.Server` for that gin engine.
+`server.Default` sets `ReadHeaderTimeout` 10s, `ReadTimeout` 30s
+and `IdleTimeout` 1m, and leaves `WriteTimeout` at 0 so image
+downloads are not cut off. See [http.md](http.md).
 
 `model.APP_NAME` (also passed to `config.WithAppName`) is the identity **audience** — it must match the service's entry in identity's `SERVICES`, or every token fails as `invalid token`. A verifier per request refetches JWKS every call; build it here once. Without `revocations.Watch` a suspended user keeps access for a full token TTL.
 

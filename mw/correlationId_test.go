@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	uuid "github.com/satori/go.uuid"
 )
 
 func TestCorrelationIDContextHelpers(t *testing.T) {
@@ -48,7 +49,8 @@ func TestCorrelationIDMiddlewareSetsHeaderAndContext(t *testing.T) {
 		}
 	})
 
-	t.Run("preserves incoming header", func(t *testing.T) {
+	t.Run("preserves canonical uuid", func(t *testing.T) {
+		const want = "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
 		r := gin.New()
 		r.Use(CorrelationID())
 		var headerID, ctxID string
@@ -59,12 +61,53 @@ func TestCorrelationIDMiddlewareSetsHeaderAndContext(t *testing.T) {
 		})
 
 		req := httptest.NewRequest(http.MethodGet, "/ping", nil)
-		req.Header.Set(CorrelationHeader, "incoming-42")
+		req.Header.Set(CorrelationHeader, "6BA7B810-9DAD-11D1-80B4-00C04FD430C8")
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, req)
 
-		if headerID != "incoming-42" || ctxID != "incoming-42" {
-			t.Fatalf("got header=%q ctx=%q, want incoming-42", headerID, ctxID)
+		if headerID != want || ctxID != want {
+			t.Fatalf("got header=%q ctx=%q, want %s", headerID, ctxID, want)
+		}
+		if got := rec.Header().Get(CorrelationHeader); got != want {
+			t.Fatalf("response header %q, want %s", got, want)
+		}
+	})
+
+	t.Run("replaces non uuid", func(t *testing.T) {
+		cases := []string{
+			"",
+			"incoming-42",
+			"6ba7b8109dad11d180b400c04fd430c8",
+			"{6ba7b810-9dad-11d1-80b4-00c04fd430c8}",
+			"urn:uuid:6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+			"6ba7b810-9dad-11d1-80b4-00c04fd430c8\r\nX-Injected: yes",
+		}
+		for _, raw := range cases {
+			r := gin.New()
+			r.Use(CorrelationID())
+			var headerID, ctxID string
+			r.GET("/ping", func(c *gin.Context) {
+				headerID = GetCorrelationID(c)
+				ctxID = CorrelationIDFromContext(c.Request.Context())
+				c.Status(http.StatusOK)
+			})
+
+			req := httptest.NewRequest(http.MethodGet, "/ping", nil)
+			if raw != "" {
+				req.Header.Set(CorrelationHeader, raw)
+			}
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+
+			if headerID == raw || headerID == "" || ctxID != headerID {
+				t.Fatalf("raw %q: header=%q ctx=%q, want a server uuid", raw, headerID, ctxID)
+			}
+			if _, err := uuid.FromString(headerID); err != nil || len(headerID) != 36 {
+				t.Fatalf("raw %q: got %q, want canonical uuid", raw, headerID)
+			}
+			if got := rec.Header().Get(CorrelationHeader); got != headerID {
+				t.Fatalf("raw %q: response %q, want %q", raw, got, headerID)
+			}
 		}
 	})
 }

@@ -23,6 +23,15 @@ const (
 	defaultShutdownTimeout = 10 * time.Second
 	defaultServerPort      = 8080
 
+	// DEFAULT_READ_HEADER_TIMEOUT is the slow-loris bound: how long the
+	// server waits for request headers.
+	DEFAULT_READ_HEADER_TIMEOUT = 10 * time.Second
+	// DEFAULT_READ_TIMEOUT bounds reading the whole request, including the body.
+	DEFAULT_READ_TIMEOUT = 30 * time.Second
+	// DEFAULT_IDLE_TIMEOUT bounds keep-alive wait between requests.
+	// A zero IdleTimeout would reuse ReadTimeout instead.
+	DEFAULT_IDLE_TIMEOUT = time.Minute
+
 	// KEY_TRUSTED_PROXIES lists the CIDRs whose X-Real-IP / X-Forwarded-For
 	// headers c.ClientIP() believes. Comma-separated string or list.
 	// Unset falls back to DEFAULT_TRUSTED_PROXIES; set-but-empty trusts none.
@@ -55,10 +64,7 @@ func Run(ctx context.Context) error {
 		serverPort(),
 	)
 
-	srv := &http.Server{
-		Addr:    addr,
-		Handler: engine,
-	}
+	srv := New(addr, engine)
 
 	listenErr := make(chan error, 1)
 	go func() {
@@ -115,6 +121,29 @@ func assembleEngine() (*gin.Engine, error) {
 	router.PingRouterGroup(s)
 
 	return s, nil
+}
+
+// New returns a net/http server for a gin engine with Default timeouts.
+// Handler is engine.Handler(), so UseH2C still wraps the engine.
+func New(addr string, engine *gin.Engine) *http.Server {
+	srv := &http.Server{
+		Addr:    addr,
+		Handler: engine.Handler(),
+	}
+	Default(srv)
+	return srv
+}
+
+// Default sets the default read and idle timeouts on a native http.Server.
+// WriteTimeout stays 0: net/http starts it when the request headers finish
+// and it covers the handler plus the response body, so a non-zero value
+// cuts off image downloads and other long writes. Set a custom write
+// deadline after Default, or per request via http.ResponseController.
+func Default(srv *http.Server) {
+	srv.ReadHeaderTimeout = DEFAULT_READ_HEADER_TIMEOUT
+	srv.ReadTimeout = DEFAULT_READ_TIMEOUT
+	srv.IdleTimeout = DEFAULT_IDLE_TIMEOUT
+	srv.WriteTimeout = 0
 }
 
 // TrustedProxies returns the CIDRs from KEY_TRUSTED_PROXIES, or

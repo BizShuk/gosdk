@@ -70,6 +70,40 @@ func TestAssembleEngine_NotFound(t *testing.T) {
 	}
 }
 
+func TestNew_ServesGinEngineWithDefaultTimeouts(t *testing.T) {
+	engine := gin.New()
+	srv := New("127.0.0.1:8080", engine)
+	if srv.Addr != "127.0.0.1:8080" {
+		t.Errorf("Addr: want 127.0.0.1:8080, got %q", srv.Addr)
+	}
+	if srv.Handler != engine {
+		t.Errorf("Handler: want the gin engine")
+	}
+	if srv.ReadHeaderTimeout != 10*time.Second || srv.ReadTimeout != 30*time.Second || srv.IdleTimeout != time.Minute {
+		t.Errorf("timeouts: header %v read %v idle %v", srv.ReadHeaderTimeout, srv.ReadTimeout, srv.IdleTimeout)
+	}
+	if srv.WriteTimeout != 0 {
+		t.Errorf("WriteTimeout: want 0, got %v", srv.WriteTimeout)
+	}
+}
+
+func TestDefault_SetsReadAndIdleTimeoutsLeavesWriteZero(t *testing.T) {
+	srv := &http.Server{WriteTimeout: 99 * time.Second}
+	Default(srv)
+	if srv.ReadHeaderTimeout != 10*time.Second {
+		t.Errorf("ReadHeaderTimeout: want 10s, got %v", srv.ReadHeaderTimeout)
+	}
+	if srv.ReadTimeout != 30*time.Second {
+		t.Errorf("ReadTimeout: want 30s, got %v", srv.ReadTimeout)
+	}
+	if srv.IdleTimeout != time.Minute {
+		t.Errorf("IdleTimeout: want 1m, got %v", srv.IdleTimeout)
+	}
+	if srv.WriteTimeout != 0 {
+		t.Errorf("WriteTimeout: want 0, got %v", srv.WriteTimeout)
+	}
+}
+
 func TestRun_GracefulShutdown(t *testing.T) {
 	// Pick an ephemeral port via :0 isn't directly supported by Run
 	// (which reads server.port from viper), so we use 127.0.0.1:0 trick
