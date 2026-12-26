@@ -14,7 +14,8 @@ description: >
     pool, timeouts, drain response body, DB_DSN, DB_DRIVER, gorm,
     MYSQL_DSN, SQLITE_PATH, settings.example.json, .env.example, config/example,
     config default, handler/route, middleware, svc/, cmd/web, otelgin,
-    pstate, pipeline, DAG, parallel steps, retry failed step.
+    pstate, pipeline, DAG, parallel steps, retry failed step,
+    robots.txt, router.Robots, Disallow.
 allowed-tools: Bash, Read, Edit, Grep, Glob, AskUserQuestion
 user-invocable: true
 disable-model-invocation: false
@@ -37,7 +38,7 @@ Load **only** the chapter that matches the task. Do not read the rest.
 | [config.md](references/config.md) | `config.Default`, viper keys, key casing (`.env*` `SCREAMING_SNAKE_CASE`, `settings*.json` `snake_case`), dual-file; `config/example/` (`settings.example.json`, `.env.example`) + `config default` seeding; `db.Init` / `db.Open` with `DB_DRIVER` + `DB_DSN`, `DB_LOG`, `DB_TRANSLATE_ERROR`; legacy `MYSQL_DSN` / `SQLITE_PATH` |
 | [logging.md](references/logging.md) | slog, `LOG_LEVEL`, zap leftovers |
 | [http.md](references/http.md) | client/server timeouts, drain body, TLS, retries |
-| [layers.md](references/layers.md) | MVC web service on Gin: `handler/<domain>` / `handler/route` (backend router) / `handler/web` (frontend + static server) / `handler/middleware` / `svc/<domain>` / `model/`, `cmd/web.go` wiring, identity auth middleware (Bearer + cookie), where interfaces live |
+| [layers.md](references/layers.md) | MVC web service on Gin: `handler/<domain>` / `handler/route` (backend router) / `handler/web` (frontend + static server) / `handler/middleware` / `svc/<domain>` / `model/`, `cmd/web.go` wiring, identity auth middleware (Bearer + cookie), where interfaces live, `router.Robots` for `/robots.txt` |
 | [naming.md](references/naming.md) | stutter, acronyms, `gopls rename` |
 | [metrics.md](references/metrics.md) | `metric.Send`, notify, CSV, file write + backup format (`.bak[.<date>]`), `homedir.Expand` |
 | [libraries.md](references/libraries.md) | which library to pick |

@@ -41,7 +41,7 @@ model/
 | Service | `svc/<domain>` | business rules, persistence, outgoing requests | gin, `handler/`, identity claims |
 | Model | `model/` | structs, JSON (snake_case) + gorm tags | any project package |
 
-Arrows point one way: `cmd → handler/route → handler/web | handler/<domain> → svc/<domain> → model`. `otelgin.Middleware(model.APP_NAME)` (`go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin`), `gosdk/mw` (`CorrelationID`, `Helmet`), and `gosdk/router` (`/healthz`, `/ping`, `/stats`) are used as-is from `route`; `handler/middleware` holds only what the project adds. `model` stays one package unless >30 types, then split by domain.
+Arrows point one way: `cmd → handler/route → handler/web | handler/<domain> → svc/<domain> → model`. `otelgin.Middleware(model.APP_NAME)` (`go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin`), `gosdk/mw` (`CorrelationID`, `Helmet`), and `gosdk/router` (`/robots.txt`, `/healthz`, `/ping`, `/stats`) are used as-is from `route`; `handler/middleware` holds only what the project adds. `model` stays one package unless >30 types, then split by domain.
 
 ## Middleware — auth via identity
 
@@ -154,6 +154,12 @@ func New(h Handlers) (*gin.Engine, error) {
     }
     r.RemoteIPHeaders = []string{"X-Real-IP", "X-Forwarded-For"}
     r.Use(gin.Recovery(), otelgin.Middleware(model.APP_NAME), mw.CorrelationID(), mw.Helmet())
+    if err := router.Robots(r,
+        router.UserAgent("*"),
+        router.Disallow("/"),
+    ); err != nil {
+        return nil, err
+    }
     router.HealthRouterGroup(r) // public
     router.PingRouterGroup(r)
 
@@ -164,6 +170,20 @@ func New(h Handlers) (*gin.Engine, error) {
     web.Register(r) // frontend last: NoRoute fallback
     return r, nil
 }
+```
+
+`router.Robots` answers `GET` and `HEAD /robots.txt` with `text/plain; charset=utf-8`. Each option is one line, in order: `Comment`, `UserAgent`, `Allow`, `Disallow`, `Sitemap`. `Allow` and `Disallow` belong to the latest `UserAgent`. The next `UserAgent`, `Comment`, or `Sitemap` after a rule starts a new block. `Sitemap` is an absolute `http` or `https` URL. No options, a rule before any `UserAgent`, or a sitemap that is not absolute returns an error and registers nothing. Register it before auth and before `web.Register`. A new service stays closed with `UserAgent("*")` and `Disallow("/")`. To open paths:
+
+```go
+router.Robots(r,
+    router.UserAgent("*"),
+    router.Disallow("/admin/"),
+    router.Disallow("/private/"),
+    router.Allow("/admin/public-info.html"),
+    router.UserAgent("Googlebot"),
+    router.Disallow("/temp/"),
+    router.Sitemap("https://<service>.shuks.dev/sitemap.xml"),
+)
 ```
 
 `TRUSTED_PROXIES` defaults to loopback + private ranges (RFC 1918, `fc00::/7`), so same-host Nginx, LAN proxies and Docker bridges yield the real `c.ClientIP()` with no config. Narrow it with comma-separated CIDRs; `""` trusts none. Never hand-roll the list — read it through `server.TrustedProxies()`. Nginx must overwrite the header (`proxy_set_header X-Real-IP $remote_addr;`), or clients spoof it.
@@ -219,6 +239,9 @@ RunE: func(c *cobra.Command, args []string) error {
     }
     r := gin.New()
     r.Use(gin.Recovery())
+    if err := router.Robots(r, router.UserAgent("*"), router.Disallow("/")); err != nil {
+        return err
+    }
     r.Any("/api/*path", gin.WrapH(httputil.NewSingleHostReverseProxy(backend)))
     web.Register(r)
     // same http.Server + shutdown as below, on web_port
