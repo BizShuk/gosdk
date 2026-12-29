@@ -147,7 +147,10 @@ type DefaultReport struct {
 }
 
 // Default writes the seed content registered for file into the target config
-// file.
+// file, then into every per-environment variant of it that already exists in
+// the same directory: settings.json also covers settings.liva.json, .env also
+// covers .env.liva. The base file's report comes first, variants follow sorted
+// by name. See variantFiles for what counts as a variant.
 //
 // The target is resolved by FilePath, exactly as a --update is: the app config
 // dir when the host set an app name, the working directory when local is true
@@ -159,10 +162,10 @@ type DefaultReport struct {
 // missing and force replaces it; both back the old file up to <path>.bak
 // first. Merge on an up-to-date file writes nothing, so a bootstrap can call
 // this unconditionally.
-func Default(file string, mode DefaultMode, dryRun, local bool) (DefaultReport, error) {
+func Default(file string, mode DefaultMode, dryRun, local bool) ([]DefaultReport, error) {
 	name, err := normalizeFile(file, DEFAULT_CONFIG_FILE)
 	if err != nil {
-		return DefaultReport{}, err
+		return nil, err
 	}
 
 	// An application that wires up the command without shipping a default is
@@ -172,9 +175,29 @@ func Default(file string, mode DefaultMode, dryRun, local bool) (DefaultReport, 
 	// build ships a seed.
 	seed, ok := defaultConfigs[name]
 	if !ok {
-		return DefaultReport{File: name, Mode: mode, DryRun: dryRun}, nil
+		return []DefaultReport{{File: name, Mode: mode, DryRun: dryRun}}, nil
 	}
 
+	variants, err := variantFiles(filepath.Dir(FilePath(name, local)), name)
+	if err != nil {
+		return nil, err
+	}
+
+	targets := append([]string{name}, variants...)
+	reports := make([]DefaultReport, 0, len(targets))
+	for _, target := range targets {
+		report, err := seedFile(target, seed.content, mode, dryRun, local)
+		if err != nil {
+			return reports, err
+		}
+		reports = append(reports, report)
+	}
+	return reports, nil
+}
+
+// seedFile writes seed content into one target file: created when missing,
+// otherwise merged or replaced according to mode.
+func seedFile(name string, content []byte, mode DefaultMode, dryRun, local bool) (DefaultReport, error) {
 	path := FilePath(name, local)
 	report := DefaultReport{File: name, Path: path, Mode: mode, DryRun: dryRun, Registered: true}
 
@@ -187,13 +210,13 @@ func Default(file string, mode DefaultMode, dryRun, local bool) (DefaultReport, 
 	}
 
 	if exists && mode != DefaultModeForce {
-		return mergeDefaultInto(path, name, seed.content, report)
+		return mergeDefaultInto(path, name, content, report)
 	}
 
 	// Create and force both write the seed verbatim rather than through the
 	// format encoder, so the file on disk is byte-identical to what the
 	// application shipped — comments and key order included.
-	report.Bytes = len(seed.content)
+	report.Bytes = len(content)
 	if exists { // force: keep the replaced file as <path>.bak, never lose it
 		report.Backup = path + utils.BACKUP_EXT
 	}
@@ -210,7 +233,7 @@ func Default(file string, mode DefaultMode, dryRun, local bool) (DefaultReport, 
 	} else if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return DefaultReport{}, fmt.Errorf("create %s: %w", filepath.Dir(path), err)
 	}
-	if err := os.WriteFile(path, seed.content, filePerm(name)); err != nil {
+	if err := os.WriteFile(path, content, filePerm(name)); err != nil {
 		return DefaultReport{}, fmt.Errorf("write %s: %w", path, err)
 	}
 	report.Written = true
@@ -225,11 +248,11 @@ func DefaultAll(mode DefaultMode, dryRun, local bool) ([]DefaultReport, error) {
 	names := RegisteredDefaults()
 	reports := make([]DefaultReport, 0, len(names))
 	for _, name := range names {
-		report, err := Default(name, mode, dryRun, local)
+		fileReports, err := Default(name, mode, dryRun, local)
+		reports = append(reports, fileReports...)
 		if err != nil {
 			return reports, err
 		}
-		reports = append(reports, report)
 	}
 	return reports, nil
 }

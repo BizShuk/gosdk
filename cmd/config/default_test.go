@@ -34,11 +34,15 @@ func runDefault(t *testing.T, args ...string) (string, error) {
 		}
 	}
 
-	report, err := Default(file, mode, dryRun, local)
+	reports, err := Default(file, mode, dryRun, local)
 	if err != nil {
 		return "", err
 	}
-	return RenderDefaultReport(report), nil
+	var out strings.Builder
+	for _, report := range reports {
+		out.WriteString(RenderDefaultReport(report))
+	}
+	return out.String(), nil
 }
 
 func TestConfigDefaultWritesIntoAppConfigDir(t *testing.T) {
@@ -527,10 +531,11 @@ func TestDefaultForceKeepsEnvOwnerOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	report, err := Default(".env", DefaultModeForce, false, false)
+	reports, err := Default(".env", DefaultModeForce, false, false)
 	if err != nil {
 		t.Fatalf("Default --force: %v", err)
 	}
+	report := reports[0]
 	if report.Backup != path+".bak" {
 		t.Fatalf("Backup = %q, want %q", report.Backup, path+".bak")
 	}
@@ -595,4 +600,70 @@ func mustRead(t *testing.T, path string) []byte {
 		t.Fatalf("read %s: %v", path, err)
 	}
 	return body
+}
+
+// The seed reaches every existing <env> variant of a registered file, and
+// nothing that merely looks like one: .local, vault, example and backups.
+func TestDefaultAllWritesEnvironmentVariants(t *testing.T) {
+	for _, mode := range []DefaultMode{DefaultModeMerge, DefaultModeForce} {
+		t.Run(string(mode), func(t *testing.T) {
+			dir := appDirFixture(t, "seedapp")
+			MustRegisterDefault("settings.json", []byte(`{"mine":0,"added":true}`))
+			MustRegisterDefault(".env", []byte("MINE=0\nADDED=1\n"))
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+
+			write := func(name, body string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write("settings.liva.json", `{"mine":1}`)
+			write(".env.liva", "MINE=1\n")
+			untouched := []string{
+				"settings.local.json", "settings.example.json", "settings.json.bak-pattern",
+				"settings.liva.json.bak.20261229-assets", "settings.bak.json",
+				".env.local", ".env.vault", ".env.local.vault", ".env.example",
+				".env.bak", ".env.liva.bak.20261229-container",
+			}
+			for _, name := range untouched {
+				write(name, "untouched")
+			}
+
+			reports, err := DefaultAll(mode, false, false)
+			if err != nil {
+				t.Fatalf("DefaultAll: %v", err)
+			}
+			var files []string
+			for _, r := range reports {
+				files = append(files, r.File)
+			}
+			if got, want := strings.Join(files, " "), ".env .env.liva settings.json settings.liva.json"; got != want {
+				t.Fatalf("written files = %q, want %q", got, want)
+			}
+
+			mine := "1" // merge keeps the operator's value, force resets it
+			if mode == DefaultModeForce {
+				mine = "0"
+			}
+			env := string(mustRead(t, filepath.Join(dir, ".env.liva")))
+			if !strings.Contains(env, "MINE="+mine) || !strings.Contains(env, "ADDED=1") {
+				t.Errorf(".env.liva = %q, want MINE=%s and ADDED=1", env, mine)
+			}
+			var settings map[string]any
+			if err := json.Unmarshal(mustRead(t, filepath.Join(dir, "settings.liva.json")), &settings); err != nil {
+				t.Fatal(err)
+			}
+			if settings["added"] != true || (settings["mine"] == float64(1)) != (mine == "1") {
+				t.Errorf("settings.liva.json = %v, want mine=%s and added=true", settings, mine)
+			}
+			for _, name := range untouched {
+				if body := mustRead(t, filepath.Join(dir, name)); string(body) != "untouched" {
+					t.Errorf("%s was modified: %q", name, body)
+				}
+			}
+		})
+	}
 }

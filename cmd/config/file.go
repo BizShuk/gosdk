@@ -1,7 +1,11 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -70,6 +74,50 @@ func normalizeFile(file, fallback string) (string, error) {
 	}
 	return "", fmt.Errorf("unsupported config file %q: expected one of %s",
 		file, strings.Join(defaultConfigFiles, ", "))
+}
+
+// variantFiles lists the per-environment variants of name that exist in dir,
+// sorted: settings.json matches settings.<env>.json, .env matches .env.<env>.
+//
+// <env> is a single segment, which keeps dated backups (.env.liva.bak.2026...)
+// out. Also excluded: "local" (it belongs to the operator), "vault"
+// (encrypted), "example" (a template) and anything starting with "bak". A
+// .local file has no variants of its own.
+func variantFiles(dir, name string) ([]string, error) {
+	if strings.Contains(name, ".local") {
+		return nil, nil
+	}
+	prefix, suffix := name+".", ""
+	if fileFormat(name) != "env" {
+		suffix = filepath.Ext(name)
+		prefix = strings.TrimSuffix(name, suffix) + "."
+	}
+
+	entries, err := os.ReadDir(dir) // sorted by name
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list %s: %w", dir, err)
+	}
+
+	var variants []string
+	for _, entry := range entries {
+		rest, ok := strings.CutPrefix(entry.Name(), prefix)
+		if !ok || entry.IsDir() {
+			continue
+		}
+		env, ok := strings.CutSuffix(rest, suffix)
+		if !ok || env == "" || strings.Contains(env, ".") || strings.HasPrefix(env, "bak") {
+			continue
+		}
+		switch env {
+		case "local", "vault", "example":
+			continue
+		}
+		variants = append(variants, entry.Name())
+	}
+	return variants, nil
 }
 
 // fileFormat reports the wire format of a config file by its name.

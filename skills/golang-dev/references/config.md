@@ -73,7 +73,9 @@ Invalid JSON or a second registration panics at `init()`; overriding a dependenc
 | ------- | ---- | ------ |
 | `app config default` (`--dry-run` first) | every install, upgrade and deploy | a missing file is copied from the example byte-for-byte; an existing one is merged — only missing keys added, every existing value kept, the pre-merge file copied to `<file>.bak` |
 | `app config default --force` | reset | replaces the files; the replaced file is copied to `<file>.bak` |
-| `--file .env` | one file only | any of the above, limited to that file |
+| `--file .env` | one file only | any of the above, limited to that file and its variants |
+
+Each command also covers the `<env>` variants already in that directory (`settings.liva.json`, `.env.liva`), `--force` included. Variants are never created; `.local`, vault, example and `.bak*` files are left alone.
 
 A merge and `--force` rewrite in place (inode, owner, mode kept — a container reading through a group keeps reading) after `utils.BackupFile` copies the old file aside; older backups become `<file>.bak.<date>`, newest 5 kept.
 

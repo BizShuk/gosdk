@@ -39,6 +39,11 @@ config/example/ directory embedded with go:embed:
 Without --file every registered file is written; --file picks one. .env files
 are created with mode 0600 because they hold credentials.
 
+Per-environment variants already in the same directory are written too:
+settings.json also covers settings.<env>.json, .env also covers .env.<env>.
+Variants are never created, and .local, vault, example and backup files are
+left alone. --force replaces the variants as well; try --dry-run first.
+
 The file is written into the application config directory reported by
 config.GetAppConfigDir() — ~/.config/<appName> — so the application must have
 been configured with config.Default(config.WithAppName("myapp")) first. Without
@@ -90,7 +95,7 @@ var (
 func init() {
 	f := ConfigDefaultCmd.Flags()
 	f.StringVar(&configDefaultFile, "file", "",
-		"write only this file (default: every registered one): "+strings.Join(config.SupportedFiles(), ", "))
+		"write only this file and its <env> variants (default: every registered one): "+strings.Join(config.SupportedFiles(), ", "))
 	f.BoolVar(&configDefaultForce, "force", false,
 		"replace an existing file instead of merging the missing fields into it")
 	f.BoolVar(&configDefaultDryRun, "dry-run", false, "report what would happen without writing anything")
@@ -122,16 +127,13 @@ func RunConfigDefault(c *cobra.Command, args []string) error {
 		mode = config.DefaultModeForce
 	}
 
+	var reports []config.DefaultReport
+	var err error
 	if configDefaultFile != "" {
-		report, err := config.Default(configDefaultFile, mode, configDefaultDryRun, configDefaultLocal)
-		if err != nil {
-			return err
-		}
-		_, err = fmt.Fprint(c.OutOrStdout(), config.RenderDefaultReport(report))
-		return err
+		reports, err = config.Default(configDefaultFile, mode, configDefaultDryRun, configDefaultLocal)
+	} else {
+		reports, err = config.DefaultAll(mode, configDefaultDryRun, configDefaultLocal)
 	}
-
-	reports, err := config.DefaultAll(mode, configDefaultDryRun, configDefaultLocal)
 	for _, report := range reports {
 		if _, werr := fmt.Fprint(c.OutOrStdout(), config.RenderDefaultReport(report)); werr != nil {
 			return werr
