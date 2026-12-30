@@ -59,7 +59,6 @@ skills: [agent-spec, golang-dev, inf-spec, golang-review]
 | `project-inf` | 被相依 (下游) | platform/inf 的 go.mod / package.json |
 | `project-securitysdk` | 被相依 (下游) | platform/securitysdk 的 go.mod / package.json |
 | `project-seo` | 被相依 (下游) | platform/seo 的 go.mod / package.json |
-| `project-fun` | 被相依 (下游) | product/fun 的 go.mod / package.json |
 | `project-ip-incubation` | 被相依 (下游) | product/ip-incubation 的 go.mod / package.json |
 | `project-surf-eye` | 被相依 (下游) | product/surf_eye 的 go.mod / package.json |
 | `project-video-creating` | 被相依 (下游) | product/video-creating 的 go.mod / package.json |
