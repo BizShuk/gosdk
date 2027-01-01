@@ -3,6 +3,7 @@ package mw
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/bizshuk/gosdk/v2/metric"
@@ -72,14 +73,28 @@ func TestRequestMetricUnmatchedRouteOmitsRawPath(t *testing.T) {
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
+	}
 	if len(got) != 1 {
 		t.Fatalf("metrics = %d, want 1", len(got))
 	}
 	if got[0].Tags["route"] != "unmatched" {
 		t.Fatalf("route = %q, want unmatched", got[0].Tags["route"])
 	}
+	if got[0].Tags["status"] != "404" {
+		t.Fatalf("status tag = %q, want 404", got[0].Tags["status"])
+	}
+	if got[0].Tags["method"] != http.MethodPost {
+		t.Fatalf("method = %q, want POST", got[0].Tags["method"])
+	}
 	if got[0].Tags["service"] != "payment" {
 		t.Fatalf("service = %q, want payment", got[0].Tags["service"])
+	}
+	for k, v := range got[0].Tags {
+		if v == "secret" || strings.Contains(v, "/nope") {
+			t.Fatalf("metric recorded raw request: %s=%s", k, v)
+		}
 	}
 }
 

@@ -113,6 +113,13 @@ func assembleEngine() (*gin.Engine, error) {
 		return nil, fmt.Errorf("set trusted proxies: %w", err)
 	}
 	s.RemoteIPHeaders = []string{"X-Real-IP", "X-Forwarded-For"}
+	// Engine-level Use covers unmatched routes, so a 404 still emits
+	// http_requests{route="unmatched",status="404"} before the body is written.
+	service := viper.GetString("APP_NAME")
+	if service == "" {
+		service = "gosdk"
+	}
+	s.Use(mw.RequestMetric(service))
 	s.Use(mw.CorrelationID())
 	s.Use(mw.Helmet())
 
